@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-#  OB56 ABIR GLORY BOT — Guest Account Generator
+#  OB56 ABIR GLORY BOT — Guest Account Generator (Unlimited + Proxy Ready)
 #  Developer & Owner: Abir (Dev Abir)
 #
 #  [WARNING / সতর্কবার্তা]
@@ -86,24 +86,68 @@ _PROXY_IDX = 0
 _PROXY_LOCK = threading.Lock()
 
 
-def _get_next_proxy() -> Optional[str]:
-    global _PROXY_IDX
+def _ensure_proxies_template() -> None:
+    if os.path.exists(PROXIES_FILE):
+        return
+    try:
+        with open(PROXIES_FILE, "w", encoding="utf-8") as f:
+            f.write(
+                "# OB56 ABIR GLORY BOT — Proxies List (by Dev Abir)\n"
+                "# Paste 1 proxy per line. Supported formats:\n"
+                "#   http://user:pass@ip:port\n"
+                "#   ip:port:user:pass\n"
+                "#   ip:port\n"
+                "#   socks5://user:pass@ip:port\n"
+            )
+    except Exception:
+        pass
+
+
+def _normalize_proxy(raw: str) -> Optional[str]:
+    p = str(raw or "").strip()
+    if not p or p.startswith("#"):
+        return None
+    if "://" in p:
+        return p
+    if "@" in p:
+        return f"http://{p}"
+    parts = p.split(":")
+    if len(parts) == 2:
+        return f"http://{parts[0]}:{parts[1]}"
+    if len(parts) == 4:
+        return f"http://{parts[2]}:{parts[3]}@{parts[0]}:{parts[1]}"
+    return f"http://{p}"
+
+
+def _load_proxy_list() -> List[str]:
+    _ensure_proxies_template()
+    out: List[str] = []
     env_p = os.environ.get("PROXY_URL", "").strip()
     if env_p:
-        return env_p if "://" in env_p else f"http://{env_p}"
-    if not os.path.exists(PROXIES_FILE):
+        np = _normalize_proxy(env_p)
+        if np:
+            out.append(np)
+    if os.path.exists(PROXIES_FILE):
+        try:
+            with open(PROXIES_FILE, "r", encoding="utf-8") as f:
+                for ln in f:
+                    np = _normalize_proxy(ln)
+                    if np:
+                        out.append(np)
+        except Exception:
+            pass
+    return out
+
+
+def _get_next_proxy() -> Optional[str]:
+    global _PROXY_IDX
+    plist = _load_proxy_list()
+    if not plist:
         return None
-    try:
-        with open(PROXIES_FILE, "r", encoding="utf-8") as f:
-            lines = [ln.strip() for ln in f if ln.strip() and not ln.strip().startswith("#")]
-        if not lines:
-            return None
-        with _PROXY_LOCK:
-            p = lines[_PROXY_IDX % len(lines)]
-            _PROXY_IDX += 1
-        return p if "://" in p else f"http://{p}"
-    except Exception:
-        return None
+    with _PROXY_LOCK:
+        p = plist[_PROXY_IDX % len(plist)]
+        _PROXY_IDX += 1
+    return p
 
 
 def _make_httpx_client(proxy_url: Optional[str] = None) -> httpx.Client:
@@ -554,6 +598,9 @@ class GarenaClient:
             return None
         return {"http": self.proxy_url, "https": self.proxy_url}
 
+    def _hx(self) -> httpx.Client:
+        return _make_httpx_client(self.proxy_url)
+
     @staticmethod
     def _unity_headers(host_hdr: str, rver: str, auth_token: str = "") -> Dict[str, str]:
         hdrs = {
@@ -635,6 +682,8 @@ class GarenaClient:
                     self.last_error = f"guest:register HTTP {resp.status_code}: {resp.text[:120]}"
             except Exception as e:
                 self.last_error = f"guest:register err: {e}"
+                if px_dict:
+                    self.proxy_url = _get_next_proxy()
             time.sleep(0.8 * (att + 1))
         return None
 
@@ -695,6 +744,8 @@ class GarenaClient:
                     self.last_error = f"token:grant HTTP {resp.status_code}: {resp.text[:120]}"
             except Exception as e:
                 self.last_error = f"token:grant err: {e}"
+                if px_dict:
+                    self.proxy_url = _get_next_proxy()
             time.sleep(0.4 * (att + 1))
         return None
 
@@ -734,7 +785,7 @@ class GarenaClient:
                 hdrs = self._unity_headers(host_hdr, rver)
                 for _ in range(2):
                     try:
-                        with _make_httpx_client() as hx:
+                        with self._hx() as hx:
                             resp = hx.post(url, headers=hdrs, content=payload, timeout=10.0)
                         if resp.status_code == 200:
                             _HTTP_REL_OVERRIDE[host_hdr] = rver
@@ -748,6 +799,8 @@ class GarenaClient:
                             break
                     except Exception as e:
                         self.last_error = f"MajorRegister err: {e}"
+                        if self.proxy_url:
+                            self.proxy_url = _get_next_proxy()
                     time.sleep(0.2)
                 if dirty_name:
                     break
@@ -761,7 +814,7 @@ class GarenaClient:
             for rver in _rel_candidates(release_version, host_hdr):
                 hdrs = self._unity_headers(host_hdr, rver)
                 try:
-                    with _make_httpx_client() as hx:
+                    with self._hx() as hx:
                         resp = hx.post(url, headers=hdrs, content=payload, timeout=8.0)
                     if resp.status_code in (401, 500):
                         self.last_error = f"MajorLogin HTTP {resp.status_code}: {resp.text[:100]}"
@@ -797,6 +850,8 @@ class GarenaClient:
                         best["__OFFSET__"] = best_off
                         return best
                 except Exception:
+                    if self.proxy_url:
+                        self.proxy_url = _get_next_proxy()
                     time.sleep(0.05)
         return None
 
@@ -811,7 +866,7 @@ class GarenaClient:
         for rver in _rel_candidates(release_version, host_hdr):
             hdrs = self._unity_headers(host_hdr, rver, jwt_token)
             try:
-                with _make_httpx_client() as hx:
+                with self._hx() as hx:
                     r = hx.post(url, headers=hdrs, content=payload, timeout=6.0)
                 if r.status_code == 200:
                     _HTTP_REL_OVERRIDE[host_hdr] = rver
@@ -833,7 +888,7 @@ class GarenaClient:
         for rver in _rel_candidates(release_version, host_hdr):
             hdrs = self._unity_headers(host_hdr, rver, auth_token)
             try:
-                with _make_httpx_client() as hx:
+                with self._hx() as hx:
                     r = hx.post(url, headers=hdrs, content=payload, timeout=6.0)
                 if r.status_code == 200:
                     _HTTP_REL_OVERRIDE[host_hdr] = rver
@@ -851,7 +906,7 @@ class GarenaClient:
         for rver in _rel_candidates(release_version, host_hdr):
             hdrs = self._unity_headers(host_hdr, rver, jwt_token)
             try:
-                with _make_httpx_client() as hx:
+                with self._hx() as hx:
                     resp = hx.post(url, headers=hdrs, content=payload, timeout=10.0)
                 if resp.status_code in (401, 500):
                     continue
@@ -1187,8 +1242,9 @@ class AccountGenerator:
                 with cb_lock:
                     callback(msg)
 
+        plist = _load_proxy_list()
         mode_label = "Active" if active_mode else "Non-Active"
-        _emit(f"[Dev Abir] Initializing {mode_label} Guest Generation ({count} accounts, Region: {region})...")
+        _emit(f"[Dev Abir] Initializing {mode_label} Guest Generation ({count} accounts, Region: {region}, Proxies: {len(plist)})...")
 
         def _worker(idx: int) -> Optional[Dict[str, Any]]:
             _emit(f"[Account {idx}/{count}] Generating guest credentials ({prefix}_)...")
@@ -1203,8 +1259,7 @@ class AccountGenerator:
                 return retry_acc
             return None
 
-        has_proxy = _get_next_proxy() is not None
-        max_workers = min(max(1, count), 4 if has_proxy else 2)
+        max_workers = min(max(1, count), 4 if plist else 2)
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             futures = [pool.submit(_worker, idx) for idx in range(1, count + 1)]
             for fut in as_completed(futures):
@@ -1224,7 +1279,33 @@ if __name__ == "__main__":
     print("  OB56 ABIR GLORY BOT — GUEST ACCOUNT GENERATOR (Dev Abir)")
     print("  [WARNING] Unauthorized stealing/rebranding is prohibited!")
     print("=" * 64)
-    res = AccountGenerator.generate_batch(count=4, region="BD", prefix="ABIR", callback=lambda m: print(f"[*] {m}"))
-    print(f"\nCompleted! Generated {len(res)} accounts.")
-    for r in res:
-        print(f"UID: {r['uid']} | Password: {r['password']} | Name: {r['name']}")
+    plist = _load_proxy_list()
+    print(f"[*] Loaded {len(plist)} proxy/proxies from proxies.txt")
+    reg = input("Region (default BD): ").strip().upper() or "BD"
+    pfx = input("Name Prefix (default ABIR): ").strip() or "ABIR"
+    cnt_raw = input("How many accounts? (0 = Unlimited until Ctrl+C, default 4): ").strip()
+    cnt = int(cnt_raw) if cnt_raw.isdigit() else 4
+
+    total_made = 0
+    try:
+        if cnt == 0:
+            batch_no = 1
+            while True:
+                print(f"\n--- Unlimited Batch #{batch_no} ---")
+                res = AccountGenerator.generate_batch(count=4, region=reg, prefix=pfx, callback=lambda m: print(f"[*] {m}"))
+                total_made += len(res)
+                print(f"[TOTAL CREATED]: {total_made} (saved to accounts.json)")
+                batch_no += 1
+                time.sleep(2.0 if plist else 8.0)
+        else:
+            remaining = cnt
+            while remaining > 0:
+                chunk = min(4, remaining)
+                res = AccountGenerator.generate_batch(count=chunk, region=reg, prefix=pfx, callback=lambda m: print(f"[*] {m}"))
+                total_made += len(res)
+                remaining -= chunk
+                if remaining > 0:
+                    time.sleep(1.5 if plist else 6.0)
+            print(f"\nCompleted! Generated {total_made}/{cnt} accounts (saved to accounts.json).")
+    except KeyboardInterrupt:
+        print(f"\nStopped by user! Total generated: {total_made} (saved to accounts.json).")
