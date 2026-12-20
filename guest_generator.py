@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-#  OB56 ABIR GLORY BOT — Guest Account Generator (Unlimited + Proxy Ready)
+#  OB56 IMRUL GLORY BOT — Guest Account Generator (Unlimited + Proxy Ready)
 #  Developer & Owner: Abir (Dev Abir)
 #
 #  [WARNING / সতর্কবার্তা]
@@ -92,7 +92,7 @@ def _ensure_proxies_template() -> None:
     try:
         with open(PROXIES_FILE, "w", encoding="utf-8") as f:
             f.write(
-                "# OB56 ABIR GLORY BOT — Proxies List (by Dev Abir)\n"
+                "# OB56 IMRUL GLORY BOT — Proxies List (by Dev Abir)\n"
                 "# Paste 1 proxy per line. Supported formats:\n"
                 "#   http://user:pass@ip:port\n"
                 "#   ip:port:user:pass\n"
@@ -1276,7 +1276,7 @@ class AccountGenerator:
 
 if __name__ == "__main__":
     print("=" * 64)
-    print("  OB56 ABIR GLORY BOT — GUEST ACCOUNT GENERATOR (Dev Abir)")
+    print("  OB56 IMRUL GLORY BOT — GUEST ACCOUNT GENERATOR (Dev Abir)")
     print("  [WARNING] Unauthorized stealing/rebranding is prohibited!")
     print("=" * 64)
     plist = _load_proxy_list()

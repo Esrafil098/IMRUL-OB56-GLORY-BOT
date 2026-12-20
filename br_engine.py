@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-#  OB56 ABIR GLORY BOT — Battle Royale Core Engine
+#  OB56 IMRUL GLORY BOT — Battle Royale Core Engine
 #  Developer & Owner: Abir (Dev Abir)
 #
 #  [WARNING / সতর্কবার্তা]
@@ -646,7 +646,7 @@ def _pb(tag, t, color=Colors.WHITE):
         if not isinstance(bot_state, _StubState) or getattr(bot_state, '_is_shard_state', False):
             return
         t_str = datetime.now().strftime('%H:%M:%S')
-        print(f'{color}[{t_str}] [ABIR{tag}] {t}{Colors.RESET}', flush=True)
+        print(f'{color}[{t_str}] [IMRUL{tag}] {t}{Colors.RESET}', flush=True)
     except Exception:
         pass
 
@@ -6179,7 +6179,7 @@ def load_accounts():
 
 async def main():
     global TEAM_BOTS, USER_GAME_UID, CLAN_ID, AUTO_JOIN_CLAN, GEN_NAME_PREFIX
-    print_colored('OB56 ABIR GLORY BOT — by Dev Abir')
+    print_colored('OB56 IMRUL GLORY BOT — by Dev Abir')
     loop = asyncio.get_running_loop()
 
     async def _ask(prompt: str) -> str:
